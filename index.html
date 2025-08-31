@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ラングトンの蟻 - 画像を透かす</title>
+  <style>
+    #container {
+      position: relative;
+      width: 600px;
+      height: 600px;
+    }
+    #bg-image {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 0;
+      width: 600px;
+      height: 600px;
+    }
+    #grid {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    #count {
+      position: fixed;         /* 画面に対して固定 */
+      top: 10px;               /* 上から10px */
+      right: 10px;             /* 右から10px → ★右端に表示 */
+      background-color: white; /* 背景白で読みやすく */
+      padding: 5px 10px;
+      border: 1px solid black;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<!-- <label id="count">歩数：0</label> -->
+<body>
+<body>
+  <input type="file" id="file-input" accept="image/*">
+  <div id="container">
+    <img id="bg-image" src="" alt="背景画像">
+    <canvas id="grid" width="600" height="600"></canvas>
+  </div>
+  <label id="count">歩数：0</label>
+
+  <script>
+    const bgImage = document.getElementById('bg-image');
+    const fileInput = document.getElementById('file-input');
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        bgImage.src = event.target.result; // 選んだ画像を背景に設定
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const canvas = document.getElementById('grid');
+    const ctx = canvas.getContext('2d');
+
+    const CELL_SIZE = 20;
+    const ROWS = canvas.height / CELL_SIZE;
+    const COLS = canvas.width / CELL_SIZE;
+
+    // 0: 白, 1: 透明
+    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
+      const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+
+      if (x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+        grid[y][x] = 1 - grid[y][x]; // 0 → 1、1 → 0
+        drawGrid();
+      }
+    });
+
+    function drawGrid() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height); // 全体初期化
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (grid[y][x] === 0) {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+          }
+          ctx.strokeStyle = 'gray';
+          ctx.strokeRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+        }
+      }
+    }
+
+    function drawAnt() {
+      ctx.fillStyle = 'red';
+      ctx.beginPath();
+      ctx.arc(
+        antX * CELL_SIZE + CELL_SIZE / 2,
+        antY * CELL_SIZE + CELL_SIZE / 2,
+        CELL_SIZE / 3,
+        0, Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    // ラングトンの蟻ルールに合わせて透明化
+    function moveAnt() {
+      if (grid[antY][antX] === 0) {
+        direction = (direction + 1) % 4;
+      } else {
+        direction = (direction + 3) % 4;
+      }
+
+      grid[antY][antX] = 1-grid[antY][antX]; // → 透明にする
+
+      if (direction === 0) antY--;
+      if (direction === 1) antX++;
+      if (direction === 2) antY++;
+      if (direction === 3) antX--;
+
+      if (antX < 0) antX = COLS - 1;
+      if (antX >= COLS) antX = 0;
+      if (antY < 0) antY = ROWS - 1;
+      if (antY >= ROWS) antY = 0;
+
+      drawGrid();
+      drawAnt();
+
+      stepCount++;
+      document.getElementById('count').textContent = `歩数：${stepCount}`;
+      if (stepCount >= maxSteps) clearInterval(loop);
+    }
+
+    let antX = Math.floor(COLS / 2);
+    let antY = Math.floor(ROWS / 2);
+    let direction = 0;
+    let stepCount = 0;
+    const maxSteps = 6000;
+
+    drawGrid();
+    drawAnt();
+
+    let loop = setInterval(moveAnt, 100);
+  </script>
+</body>
+</html>
